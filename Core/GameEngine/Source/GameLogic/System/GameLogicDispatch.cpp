@@ -972,6 +972,22 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 		TheWritableGlobalData->m_useFpsLimit = true;
 	}
 
+	// Offline matches draw at 60 fps or more while the game logic keeps the chosen speed.
+	// Network matches pace themselves and are left alone.
+	if( TheNetwork == nullptr && gameMode != GAME_SHELL )
+	{
+		const Int smoothRenderFps = 60;
+		Int gameSpeed = msg->getArgumentCount() >= 4 ? TheFramePacer->getFramesPerSecondLimit()
+																									: TheGlobalData->m_framesPerSecondLimit;
+		if( gameSpeed < 1 )
+			gameSpeed = LOGICFRAMES_PER_SECOND;
+
+		TheFramePacer->setLogicTimeScaleFps( gameSpeed );
+		TheFramePacer->enableLogicTimeScale( TRUE );
+		TheFramePacer->setFramesPerSecondLimit( gameSpeed > smoothRenderFps ? gameSpeed : smoothRenderFps );
+		TheWritableGlobalData->m_useFpsLimit = true;
+	}
+
 	// prepare for new game
 	prepareNewGame( gameMode, diff, rankPoints );
 
