@@ -50,6 +50,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/Keyboard.h"
 #include "GameClient/AnimateWindowManager.h"
 
 #include "GameLogic/GameLogic.h"
@@ -439,14 +440,20 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 
 			}
 
-			// get a new production id to assign to this
-			ProductionID productionID = pu->requestUniqueUnitID();
+			// Shift fills the queue. The game logic re-checks money, queue space and unit
+			// limits for every order, so the ones that do not fit are simply ignored.
+			const Int unitsToQueue = TheKeyboard && TheKeyboard->isShift() ? MAX_BUILD_QUEUE_BUTTONS : 1;
 
-			// create a message to build this thing
+			for( Int queued = 0; queued < unitsToQueue; ++queued )
+			{
+				// get a new production id to assign to this
+				ProductionID productionID = pu->requestUniqueUnitID();
 
-			GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_QUEUE_UNIT_CREATE );
-			msg->appendIntegerArgument( whatToBuild->getTemplateID() );
-			msg->appendIntegerArgument( productionID );
+				// create a message to build this thing
+				GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_QUEUE_UNIT_CREATE );
+				msg->appendIntegerArgument( whatToBuild->getTemplateID() );
+				msg->appendIntegerArgument( productionID );
+			}
 
 			break;
 
