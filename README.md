@@ -11,6 +11,80 @@
 [![GitHub issues by-label](https://img.shields.io/github/issues/TheSuperHackers/GeneralsGameCode/critical?style=flat&label=Critical%20Issues&labelColor=%23c4c4c4&color=%23424242)](https://github.com/TheSuperHackers/GeneralsGameCode/issues?q=label%3ACritical)
 [![GitHub issues by-label](https://img.shields.io/github/issues/TheSuperHackers/GeneralsGameCode/blocker?style=flat&label=Blocker%20Issues&labelColor=%23c4c4c4&color=%23424242)](https://github.com/TheSuperHackers/GeneralsGameCode/issues?q=label%3ABlocker)
 
+# Custom changes in this fork
+
+This fork of [TheSuperHackers/GeneralsGameCode](https://github.com/TheSuperHackers/GeneralsGameCode) adds a few
+quality-of-life changes to **Zero Hour**, meant for offline play (skirmish and campaign). Online and LAN play are not
+tested with them.
+
+| Input (with a unit-producing building selected) | What it does |
+|---|---|
+| Unit hotkey or click | Queues one unit (unchanged) |
+| **Shift** + unit hotkey or click | Fills this building's queue |
+| **Alt** + unit hotkey or click | Queues one unit in every building of the same type |
+| **Alt + Shift** + unit hotkey or click | Fills every building of the same type |
+| **Delete** | Cancels the queued units in every building of the same type, with refunds |
+| **Alt** + click on the ground | Sets the rally point of every building of the same type |
+
+- Full buildings are skipped. Money and unit limits still apply, and scarce money is shared one unit at a time.
+- Release the letter before releasing Alt.
+- Offline matches are drawn at **60 FPS** or more while the game speed stays at the value chosen on the slider.
+
+## Setup
+
+You need your own installed copy of *Zero Hour* (for example from Steam). This fork contains no game data.
+
+```bash
+git clone https://github.com/rekarpc98/GeneralsGameCode.git
+cd GeneralsGameCode
+```
+
+### Linux (Steam with Proton)
+
+Needs Git and Docker.
+
+```bash
+./scripts/docker-build.sh --target z_generals
+```
+
+Copy the program next to the original game, which stays untouched. Set `GAME_DIR` to your Zero Hour folder (in Steam:
+right-click the game, Manage, Browse local files):
+
+```bash
+GAME_DIR="$HOME/.local/share/Steam/steamapps/common/Command & Conquer Generals - Zero Hour"
+cp build/docker/GeneralsMD/generalszh.exe "$GAME_DIR/"
+```
+
+With Steam installed as a snap, the folder is under `~/snap/steam/common/.local/share/Steam/steamapps/common/`.
+
+Then in Steam, open the game's Properties and set **Launch Options** to:
+
+```bash
+bash -c 'exec "${@/Generals.exe/generalszh.exe}"' -- %command%
+```
+
+To go back to the original game, clear the Launch Options.
+
+After editing a header file or pulling upstream changes, rebuild from scratch, or the program may crash on start:
+
+```bash
+./scripts/docker-build.sh --clean --target z_generals
+```
+
+### Windows
+
+These steps follow the upstream instructions and have **not been tested** with this fork's changes. You need Git,
+CMake, Ninja and Visual Studio 2022 with the C++ workload. In an **x86 Native Tools Command Prompt for VS 2022**:
+
+```bat
+cmake --preset win32
+cmake --build build/win32 --config Release --target z_generals
+```
+
+Copy the resulting `generalszh.exe` from the `build\win32` folder into your Zero Hour folder and run it from there.
+
+---
+
 # Welcome to the Generals Game Code Project
 
 GeneralsGameCode is a community-driven project aimed at fixing and improving the classic RTS game, *Command &
