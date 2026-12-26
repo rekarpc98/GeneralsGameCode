@@ -52,6 +52,7 @@
 #include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Weapon.h"
 
+#include "GameClient/Keyboard.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/ControlBar.h"
@@ -1191,7 +1192,12 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 					return COMMAND_HIDDEN;
 			}
 
-			if( queueMaxed )
+			// With Alt held the order goes to every building of this type, so this one being full
+			// must not disable the button. The game logic checks each building itself.
+			const Bool orderingFromType = TheKeyboard && (TheKeyboard->getModifierFlags() & KEY_STATE_ALT) &&
+																		obj->isKindOf( KINDOF_STRUCTURE );
+
+			if( queueMaxed && !orderingFromType )
 			{
 				return COMMAND_RESTRICTED;
 			}
@@ -1200,6 +1206,9 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			//NOTE: Player::canBuild() only checks prerequisites!
 			if( player->canBuild( command->getThingTemplate() ) == FALSE )
 				return COMMAND_RESTRICTED;
+
+			if( orderingFromType )
+				break;
 
 			CanMakeType makeType = TheBuildAssistant->canMakeUnit( obj, command->getThingTemplate() );
 			if( makeType == CANMAKE_MAXED_OUT_FOR_PLAYER || makeType == CANMAKE_PARKING_PLACES_FULL )

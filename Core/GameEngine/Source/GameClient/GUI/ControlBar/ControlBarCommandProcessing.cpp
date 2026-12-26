@@ -395,6 +395,16 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 			DEBUG_ASSERTCRASH( whatToBuild, ("Undefined BUILD command for object '%s'",
 												 commandButton->getThingTemplate()->getName().str()) );
 
+			// Alt orders the unit from every building of this type. The game logic picks the
+			// buildings and checks each one, so the selected one being full does not matter.
+			if( TheKeyboard && (TheKeyboard->getModifierFlags() & KEY_STATE_ALT) && factory->isKindOf( KINDOF_STRUCTURE ) )
+			{
+				GameMessage *allMsg = TheMessageStream->appendMessage( GameMessage::MSG_QUEUE_UNIT_CREATE_ON_TYPE );
+				allMsg->appendIntegerArgument( whatToBuild->getTemplateID() );
+				allMsg->appendBooleanArgument( TheKeyboard->isShift() );
+				break;
+			}
+
 			CanMakeType cmt = TheBuildAssistant->canMakeUnit(factory, whatToBuild);
 
 			if (cmt == CANMAKE_NO_MONEY)
@@ -911,3 +921,18 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 
 }
 
+//-------------------------------------------------------------------------------------------------
+Bool ControlBar::isUnitBuildButton( const GameWindow *control ) const
+{
+	// Only our own command windows: other hotkey windows carry other kinds of user data.
+	for( Int i = 0; i < MAX_COMMANDS_PER_SET; ++i )
+	{
+		GameWindow *window = m_commandWindows[ i ];
+		if( window == nullptr || window != control )
+			continue;
+
+		const CommandButton *command = (const CommandButton *)GadgetButtonGetData( window );
+		return command && command->getCommandType() == GUI_COMMAND_UNIT_BUILD;
+	}
+	return FALSE;
+}

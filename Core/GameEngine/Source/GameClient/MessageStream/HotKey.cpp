@@ -51,6 +51,7 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
 #include "GameClient/HotKey.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
@@ -75,8 +76,8 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 	{
 		const KeyDefType key = (KeyDefType)msg->getArgument(0)->integer;
 		const KeyState keyState = (KeyState)msg->getArgument(1)->integer;
-		// Shift is let through so that Shift + hotkey can fill the build queue.
-		if( keyState & (KEY_STATE_CONTROL | KEY_STATE_ALT) )
+		// Shift and Alt are let through for filling the queue and ordering from every building.
+		if( keyState & KEY_STATE_CONTROL )
 			return disp;
 
 		WideChar printableKey = TheKeyboard->getPrintableKey(key, 0);
@@ -84,7 +85,7 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 		uKey.concat(printableKey);
 		AsciiString aKey;
 		aKey.translate(uKey);
-		if(TheHotKeyManager && TheHotKeyManager->executeHotKey(aKey))
+		if(TheHotKeyManager && TheHotKeyManager->executeHotKey(aKey, (keyState & KEY_STATE_ALT) != 0))
 			disp = DESTROY_MESSAGE;
 	}
 	return disp;
@@ -139,7 +140,7 @@ void HotKeyManager::addHotKey( GameWindow *win, const AsciiString& keyIn)
 }
 
 //-----------------------------------------------------------------------------
-Bool HotKeyManager::executeHotKey( const AsciiString& keyIn )
+Bool HotKeyManager::executeHotKey( const AsciiString& keyIn, Bool unitBuildOnly )
 {
 	AsciiString key = keyIn;
 	key.toLower();
@@ -148,6 +149,9 @@ Bool HotKeyManager::executeHotKey( const AsciiString& keyIn )
 		return FALSE;
 	GameWindow *win = it->second.m_win;
 	if( !win )
+		return FALSE;
+	// Alt + hotkey only orders units; it must not also sell, stop or upgrade.
+	if( unitBuildOnly && !(TheControlBar && TheControlBar->isUnitBuildButton( win )) )
 		return FALSE;
 	if( !BitIsSet( win->winGetStatus(), WIN_STATUS_HIDDEN ) )
 	{

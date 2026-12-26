@@ -664,6 +664,7 @@ public:
 
 	/// mark the UI as dirty so the context of everything is re-evaluated
 	void markUIDirty();
+	Bool isUnitBuildButton( const GameWindow *control ) const;	///< is this a usable unit button in the command bar
 
 	/// a drawable has just become selected
 	void onDrawableSelected( Drawable *draw );

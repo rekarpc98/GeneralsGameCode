@@ -66,6 +66,7 @@
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 
+#include "GameLogic/SameTypeBuildings.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
@@ -2398,6 +2399,17 @@ GameMessage::Type CommandTranslator::handleDefaultMoveCommand( Drawable *draw, D
 	* command would be if clicked
 	* NOTE: draw can be null, in which case we give a hint for the location */
 // ------------------------------------------------------------------------------------------------
+// The local player's production building, if exactly that is selected.
+static Object *getSelectedProductionBuilding()
+{
+	if( TheInGameUI->getSelectCount() != 1 )
+		return nullptr;
+
+	Drawable *selected = TheInGameUI->getFirstSelectedDrawable();
+	Object *obj = selected ? selected->getObject() : nullptr;
+	return isFinishedProductionBuilding( obj ) && obj->isLocallyControlled() ? obj : nullptr;
+}
+
 GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 																														 const Coord3D *pos,
 																														 CommandEvaluateType type )
@@ -2429,6 +2441,26 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 	if( !canPerformActions )
 	{
 		return GameMessage::MSG_INVALID;
+	}
+
+	// Waypoint mode is the Alt key. With a building selected there are no waypoints to place,
+	// so Alt + click sets the rally point of every building of that type.
+	Object *building = getSelectedProductionBuilding();
+	if( TheInGameUI->isInWaypointMode() && !draw && building && !TheInGameUI->getGUICommand() &&
+			TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_SET_RALLY_POINT, nullptr, InGameUI::SELECTION_ALL, FALSE ) )
+	{
+		if( type == DO_COMMAND )
+		{
+			const std::vector<Object *> buildings = findSameTypeBuildings( building );
+			for( std::vector<Object *>::const_iterator it = buildings.begin(); it != buildings.end(); ++it )
+			{
+				GameMessage *rallyMsg = TheMessageStream->appendMessage( GameMessage::MSG_SET_RALLY_POINT );
+				rallyMsg->appendObjectIDArgument( (*it)->getID() );
+				rallyMsg->appendLocationArgument( *pos );
+			}
+			return GameMessage::MSG_SET_RALLY_POINT;
+		}
+		return handleSetRallyPointCommand( pos, type );
 	}
 
 	if( TheInGameUI->isInWaypointMode() )
@@ -3342,7 +3374,12 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_REMOVE_BEACON:
-			if (TheGameLogic->isInMultiplayerGame() && !TheGameLogic->isInReplayGame())
+			// With a production building selected, Delete cancels queued units on all of that type.
+			if (getSelectedProductionBuilding() != nullptr)
+			{
+				TheMessageStream->appendMessage( GameMessage::MSG_CANCEL_UNIT_CREATE_ON_TYPE );
+			}
+			else if (TheGameLogic->isInMultiplayerGame() && !TheGameLogic->isInReplayGame())
 			{
 				TheMessageStream->appendMessage( GameMessage::MSG_REMOVE_BEACON );
 			}

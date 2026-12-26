@@ -50,6 +50,7 @@
 #include "Common/StatsCollector.h"
 #include "Common/Radar.h"
 
+#include "GameLogic/SameTypeBuildings.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Locomotor.h"
@@ -224,6 +225,53 @@ static Object * getSingleObjectFromSelection(const AIGroup *currentlySelectedGro
 		return TheGameLogic->findObjectByID(*it);
 	}
 	return nullptr;
+}
+
+// ------------------------------------------------------------------------------------------------
+/** Queue one unit per building per round, so that scarce money is shared between them.
+	* With 'fill' the rounds go on until nothing more can be queued anywhere. */
+// ------------------------------------------------------------------------------------------------
+static void queueUnitOnBuildings( const std::vector<Object *> &buildings, const ThingTemplate *whatToCreate, Bool fill )
+{
+	if( whatToCreate == nullptr )
+		return;
+
+	Bool queuedAny = TRUE;
+	for( Int round = 0; queuedAny && (fill || round < 1); ++round )
+	{
+		queuedAny = FALSE;
+		for( std::vector<Object *>::const_iterator it = buildings.begin(); it != buildings.end(); ++it )
+		{
+			// checks money, queue space, unit limits and whether this building may build it
+			if( TheBuildAssistant->canMakeUnit( *it, whatToCreate ) != CANMAKE_OK )
+				continue;
+
+			ProductionUpdateInterface *pu = (*it)->getProductionUpdateInterface();
+			if( pu->queueCreateUnit( whatToCreate, pu->requestUniqueUnitID() ) )
+				queuedAny = TRUE;
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+/** Cancel and refund every queued unit. Upgrades being researched are left alone. */
+// ------------------------------------------------------------------------------------------------
+static void cancelUnitsOnBuildings( const std::vector<Object *> &buildings )
+{
+	for( std::vector<Object *>::const_iterator it = buildings.begin(); it != buildings.end(); ++it )
+	{
+		ProductionUpdateInterface *pu = (*it)->getProductionUpdateInterface();
+
+		std::vector<ProductionID> queued;
+		for( const ProductionEntry *entry = pu->firstProduction(); entry; entry = pu->nextProduction( entry ) )
+		{
+			if( entry->getProductionType() == PRODUCTION_UNIT )
+				queued.push_back( entry->getProductionID() );
+		}
+
+		for( std::vector<ProductionID>::const_iterator id = queued.begin(); id != queued.end(); ++id )
+			pu->cancelUnitCreate( *id );
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -693,6 +741,25 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		case GameMessage::MSG_CANCEL_UNIT_CREATE:
 		{
 			onCancelUnitCreate(msg, currentlySelectedGroup);
+			break;
+		}
+		case GameMessage::MSG_QUEUE_UNIT_CREATE_ON_TYPE:
+		case GameMessage::MSG_CANCEL_UNIT_CREATE_ON_TYPE:
+		{
+#if RETAIL_COMPATIBLE_AIGROUP
+			Object *selected = getSingleObjectFromSelection(currentlySelectedGroup);
+#else
+			Object *selected = getSingleObjectFromSelection(currentlySelectedGroup.Peek());
+#endif
+			if( !isFinishedProductionBuilding( selected ) || selected->getControllingPlayer() != getMessagePlayer(msg) )
+				break;
+
+			const std::vector<Object *> buildings = findSameTypeBuildings( selected );
+			if( msg->getType() == GameMessage::MSG_CANCEL_UNIT_CREATE_ON_TYPE )
+				cancelUnitsOnBuildings( buildings );
+			else
+				queueUnitOnBuildings( buildings, TheThingFactory->findByTemplateID( msg->getArgument( 0 )->integer ),
+															msg->getArgument( 1 )->boolean );
 			break;
 		}
 		case GameMessage::MSG_DOZER_CONSTRUCT:
