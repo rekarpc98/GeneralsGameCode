@@ -919,9 +919,9 @@ void MetaMap::generateMetaMap()
 		// Is useful for Generals and Zero Hour.
 		MetaMapRec *map = getMetaMapRec(GameMessage::MSG_META_SELECT_NEXT_IDLE_WORKER);
 		if (map->m_key == MK_NONE) {
-			map->m_key = MK_I;
+			map->m_key = MK_TICK;
 			map->m_transition = DOWN;
-			map->m_modState = CTRL;
+			map->m_modState = NONE;
 			map->m_usableIn = COMMANDUSABLE_GAME;
 			map->m_category = CATEGORY_SELECTION;
 			map->m_description = TheGameText->FETCH_OR_SUBSTITUTE("GUI:SelectNextIdleWorkerDescription", L"Select the next idle worker");

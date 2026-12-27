@@ -66,6 +66,8 @@
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 
+#include "GameLogic/Module/DozerAIUpdate.h"
+#include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/SameTypeBuildings.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/ExperienceTracker.h"
@@ -2410,6 +2412,69 @@ static Object *getSelectedProductionBuilding()
 	return isFinishedProductionBuilding( obj ) && obj->isLocallyControlled() ? obj : nullptr;
 }
 
+// A dozer or worker that can be given a job now. Moving does not make it busy.
+static Bool isFreeWorker( Object *obj )
+{
+	if( obj == nullptr || !obj->isKindOf( KINDOF_DOZER ) || obj->isEffectivelyDead() ||
+			obj->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) || obj->getContainedBy() || !obj->getDrawable() )
+		return FALSE;
+
+	AIUpdateInterface *ai = obj->getAIUpdateInterface();
+	if( ai == nullptr || ai->isAttacking() )	// attacking covers clearing mines
+		return FALSE;
+
+	// building, repairing or fortifying, including on the way there
+	DozerAIInterface *dozer = ai->getDozerAIInterface();
+	if( dozer && dozer->isAnyTaskPending() )
+		return FALSE;
+
+	// GLA workers gathering supplies
+	SupplyTruckAIInterface *supply = ai->getSupplyTruckAIInterface();
+	return !(supply && supply->isCurrentlyFerryingSupplies());
+}
+
+struct FreeWorkerSearch
+{
+	ObjectID after;
+	Object *first;	///< free worker with the lowest ID
+	Object *next;		///< free worker with the lowest ID above 'after'
+};
+
+static void findFreeWorker( Object *obj, void *userData )
+{
+	FreeWorkerSearch *search = static_cast<FreeWorkerSearch *>( userData );
+	if( !isFreeWorker( obj ) )
+		return;
+
+	if( !search->first || obj->getID() < search->first->getID() )
+		search->first = obj;
+	if( obj->getID() > search->after && (!search->next || obj->getID() < search->next->getID()) )
+		search->next = obj;
+}
+
+// Select the free worker after the selected one, and look at it.
+static void selectNextFreeWorker()
+{
+	Drawable *selected = TheInGameUI->getSelectCount() == 1 ? TheInGameUI->getFirstSelectedDrawable() : nullptr;
+
+	FreeWorkerSearch search;
+	search.after = selected && selected->getObject() ? selected->getObject()->getID() : INVALID_ID;
+	search.first = nullptr;
+	search.next = nullptr;
+	ThePlayerList->getLocalPlayer()->iterateObjects( findFreeWorker, &search );
+
+	Object *worker = search.next ? search.next : search.first;
+	if( worker == nullptr )
+		return;
+
+	TheInGameUI->deselectAllDrawables();
+	GameMessage *teamMsg = TheMessageStream->appendMessage( GameMessage::MSG_CREATE_SELECTED_GROUP );
+	teamMsg->appendBooleanArgument( TRUE );
+	teamMsg->appendObjectIDArgument( worker->getID() );
+	TheInGameUI->selectDrawable( worker->getDrawable() );
+	TheTacticalView->userLookAt( worker->getPosition() );
+}
+
 GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 																														 const Coord3D *pos,
 																														 CommandEvaluateType type )
@@ -3089,7 +3154,8 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_SELECT_NEXT_IDLE_WORKER:
 		{
-			TheInGameUI->selectNextIdleWorker();
+			// The key also takes workers that are only moving; the on-screen button does not.
+			selectNextFreeWorker();
 
 			disp = DESTROY_MESSAGE;
 			break;

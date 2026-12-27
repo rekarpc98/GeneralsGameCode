@@ -26,6 +26,8 @@ tested with them.
 | **Delete** | Cancels the queued units in every building of the same type, with refunds |
 | **Alt** + click on the ground | Sets the rally point of every building of the same type |
 
+- **`** (the key above Tab) selects the next free worker or dozer and moves the camera to it. Moving ones count as free; building,
+  repairing or gathering ones do not. It replaces Ctrl + I.
 - Full buildings are skipped. Money and unit limits still apply, and scarce money is shared one unit at a time.
 - Release the letter before releasing Alt.
 - Offline matches are drawn at **60 FPS** or more while the game speed stays at the value chosen on the slider.
